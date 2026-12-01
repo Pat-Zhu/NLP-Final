@@ -1,0 +1,28 @@
+{
+  "dataset": {
+    "source": "stanford_archive",
+    "archive_url": "https://ai.stanford.edu/~amaas/data/sentiment/aclImdb_v1.tar.gz",
+    "official_train_size": 25000,
+    "official_test_size": 25000,
+    "validation_size": 5000,
+    "split_seed": 42
+  },
+  "length_groups": {
+    "source": "cleaned_untruncated_review",
+    "unit": "whitespace_separated_words",
+    "fit_split": "train",
+    "quantiles": [
+      0.333,
+      0.667
+    ]
+  },
+  "primary_experiment": {
+    "models": [
+      "logistic_regression",
+      "lstm",
+      "gru"
+    ],
+    "rnn_max_tokens": 256,
+    "selection_metric": "validation_macro_f1"
+  }
+}

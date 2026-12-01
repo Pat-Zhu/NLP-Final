@@ -1,0 +1,14 @@
+{
+  "review_count": 100,
+  "class_counts": {
+    "negative": 50,
+    "positive": 50
+  },
+  "length_group_counts": {
+    "long": 39,
+    "medium": 36,
+    "short": 25
+  },
+  "all_clean_text_nonempty": true,
+  "note": "Balanced sample from processed training data only; no model was trained."
+}
