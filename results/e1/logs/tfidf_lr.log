@@ -1,0 +1,16 @@
+20000 train 5000 val 25000 test
+vocab size: 200000  (19s)
+C = 0.25   val macro f1 = 0.8665
+C = 0.5    val macro f1 = 0.8776
+C = 1      val macro f1 = 0.8868
+C = 2      val macro f1 = 0.8922
+C = 4      val macro f1 = 0.8970
+C = 8      val macro f1 = 0.9004
+C = 16     val macro f1 = 0.9004
+C = 32     val macro f1 = 0.9010
+C = 64     val macro f1 = 0.9012
+picked C = 64
+test all    acc=0.9015 macro_f1=0.9015
+test short  acc=0.9045 macro_f1=0.9044
+test medium acc=0.9013 macro_f1=0.9013
+test long   acc=0.8985 macro_f1=0.8985

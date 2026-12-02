@@ -1,0 +1,39 @@
+full test set
+test macro f1:
+length_group     all   short  medium    long
+model                                       
+tfidf_lr      0.9015  0.9044  0.9013  0.8985
+lstm          0.8646  0.8891  0.8816  0.8193
+gru           0.8643  0.8875  0.8778  0.8238
+tfidf_lr - lstm (all): +0.0369  [+0.0330, +0.0408]
+tfidf_lr - lstm (short): +0.0153  [+0.0092, +0.0213]
+tfidf_lr - lstm (medium): +0.0197  [+0.0128, +0.0263]
+tfidf_lr - lstm (long): +0.0792  [+0.0706, +0.0870]
+tfidf_lr - gru (all): +0.0372  [+0.0332, +0.0411]
+tfidf_lr - gru (short): +0.0168  [+0.0106, +0.0231]
+tfidf_lr - gru (medium): +0.0234  [+0.0165, +0.0300]
+tfidf_lr - gru (long): +0.0747  [+0.0666, +0.0827]
+lstm - gru (all): +0.0003  [-0.0034, +0.0039]
+lstm - gru (short): +0.0015  [-0.0042, +0.0072]
+lstm - gru (medium): +0.0037  [-0.0025, +0.0097]
+lstm - gru (long): -0.0045  [-0.0121, +0.0031]
+
+without the 123 test reviews that are also in train/val
+test macro f1:
+length_group     all   short  medium    long
+model                                       
+tfidf_lr      0.9011  0.9038  0.9010  0.8982
+lstm          0.8644  0.8889  0.8814  0.8192
+gru           0.8639  0.8870  0.8774  0.8235
+tfidf_lr - lstm (all): +0.0367  [+0.0328, +0.0410]
+tfidf_lr - lstm (short): +0.0149  [+0.0087, +0.0216]
+tfidf_lr - lstm (medium): +0.0196  [+0.0132, +0.0259]
+tfidf_lr - lstm (long): +0.0789  [+0.0705, +0.0872]
+tfidf_lr - gru (all): +0.0372  [+0.0332, +0.0414]
+tfidf_lr - gru (short): +0.0168  [+0.0101, +0.0234]
+tfidf_lr - gru (medium): +0.0235  [+0.0164, +0.0306]
+tfidf_lr - gru (long): +0.0747  [+0.0669, +0.0831]
+lstm - gru (all): +0.0006  [-0.0030, +0.0043]
+lstm - gru (short): +0.0019  [-0.0036, +0.0073]
+lstm - gru (medium): +0.0039  [-0.0018, +0.0093]
+lstm - gru (long): -0.0043  [-0.0120, +0.0033]

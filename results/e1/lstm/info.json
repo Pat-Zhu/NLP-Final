@@ -1,0 +1,16 @@
+{
+  "rnn_type": "lstm",
+  "max_tokens": 256,
+  "best_epoch": 7,
+  "val_macro_f1": 0.8677980910044341,
+  "train_seconds": 2457.288151025772,
+  "vocab_size": 30000,
+  "embed_dim": 128,
+  "hidden": 128,
+  "dropout": 0.3,
+  "batch_size": 64,
+  "lr": 0.001,
+  "max_epochs": 8,
+  "patience": 2,
+  "seed": 42
+}
