@@ -1,0 +1,18 @@
+vocab size: 30000
+train: 29.4% of reviews longer than 256 tokens
+val: 29.6% of reviews longer than 256 tokens
+test: 28.2% of reviews longer than 256 tokens
+number of parameters: 4038401
+Epoch 1/8  loss: 0.6240  val macro f1: 0.7355  (204s)
+Epoch 2/8  loss: 0.4541  val macro f1: 0.7769  (418s)
+Epoch 3/8  loss: 0.3417  val macro f1: 0.8516  (626s)
+Epoch 4/8  loss: 0.2686  val macro f1: 0.8633  (842s)
+Epoch 5/8  loss: 0.2184  val macro f1: 0.8704  (1048s)
+Epoch 6/8  loss: 0.1773  val macro f1: 0.8696  (1259s)
+Epoch 7/8  loss: 0.1488  val macro f1: 0.8802  (1465s)
+Epoch 8/8  loss: 0.1231  val macro f1: 0.8809  (1680s)
+best epoch: 8 (val macro f1 0.8809)
+test all    acc=0.8645 macro_f1=0.8643
+test short  acc=0.8875 macro_f1=0.8875
+test medium acc=0.8783 macro_f1=0.8778
+test long   acc=0.8246 macro_f1=0.8238

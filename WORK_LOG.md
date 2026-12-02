@@ -17,7 +17,10 @@ This log records work that has actually happened. Proposed responsibilities are 
 | 2026-11-30 | Pat-Zhu | Provided the IMDb project proposal, set the project scope and language requirements, and directed a fresh, step-by-step start with E0 first. | Recorded in the project instructions. |
 | 2026-11-30 | Pat-Zhu | Chose the original Stanford dataset after the Hugging Face download was rate-limited and authorized publication under the repository owner's Git identity. | Recorded in the project instructions. |
 | 2026-12-01 | Pat-Zhu | Took ownership of the current E0 code, reformatted `src/data.py`, and reviewed all current project files and E0 results. | Reviewed by Pat-Zhu; comparison with the previous code version shows formatting changes and no logic changes. |
+| 2026-12-01 | haolingyue | Started and directed E1: chose the TF-IDF + Logistic Regression, LSTM, and GRU models; set the code style; cut the reported metrics down to accuracy, Macro F1, and confusion counts, computed by hand instead of with `sklearn.metrics`; chose to keep the full official test set as the primary result and to treat duplicates as a sensitivity check. | Pending: the E1 code has not yet been reviewed line by line. |
 
 ## LLM use
 
 The initial E0 setup, code, tests, and audit involved LLM assistance. Pat-Zhu directed the work, now maintains the code, and reviewed all current code, tests, documentation, and E0 results. Record later LLM assistance and its review in this log.
+
+E1 is still in process. Details will be recorded after team review.

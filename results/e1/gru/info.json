@@ -1,0 +1,16 @@
+{
+  "rnn_type": "gru",
+  "max_tokens": 256,
+  "best_epoch": 8,
+  "val_macro_f1": 0.8809391884999183,
+  "train_seconds": 1680.4359350204468,
+  "vocab_size": 30000,
+  "embed_dim": 128,
+  "hidden": 128,
+  "dropout": 0.3,
+  "batch_size": 64,
+  "lr": 0.001,
+  "max_epochs": 8,
+  "patience": 2,
+  "seed": 42
+}
