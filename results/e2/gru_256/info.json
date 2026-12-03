@@ -1,0 +1,45 @@
+{
+  "model": "gru",
+  "max_tokens": 256,
+  "best_epoch": 7,
+  "validation_macro_f1": 0.8817867175555845,
+  "train_seconds": 39.56865989998914,
+  "inference_seconds": {
+    "validation": 0.2567828000173904,
+    "test": 1.2158608000027016
+  },
+  "vocab_size": 30000,
+  "vocab_sha256": "cdfaf1a851eff4fa0bce9b11a58d1b8a23ea7d23fa0d458d762fb73bfb4f2657",
+  "source_archive_sha256": "c40f74a18d3b61f90feba1e17730e0d38e8b97c05fde7008942e91923d1658fe",
+  "seed": 42,
+  "device": "cuda",
+  "device_name": "NVIDIA GeForce RTX 4070",
+  "torch_version": "2.5.1+cu124",
+  "python_version": "3.12.0",
+  "config": {
+    "models": [
+      "lstm",
+      "gru"
+    ],
+    "max_tokens": [
+      128,
+      256,
+      512
+    ],
+    "seed": 42,
+    "vocab_size": 30000,
+    "min_token_frequency": 2,
+    "embedding_dim": 128,
+    "hidden_size": 128,
+    "bidirectional": true,
+    "dropout": 0.3,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "optimizer": "Adam",
+    "max_epochs": 8,
+    "patience": 2,
+    "gradient_clip": 1.0,
+    "selection_metric": "validation_macro_f1",
+    "truncation_side": "head"
+  }
+}
