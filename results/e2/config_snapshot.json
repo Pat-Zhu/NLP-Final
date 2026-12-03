@@ -1,0 +1,26 @@
+{
+  "models": [
+    "lstm",
+    "gru"
+  ],
+  "max_tokens": [
+    128,
+    256,
+    512
+  ],
+  "seed": 42,
+  "vocab_size": 30000,
+  "min_token_frequency": 2,
+  "embedding_dim": 128,
+  "hidden_size": 128,
+  "bidirectional": true,
+  "dropout": 0.3,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "optimizer": "Adam",
+  "max_epochs": 8,
+  "patience": 2,
+  "gradient_clip": 1.0,
+  "selection_metric": "validation_macro_f1",
+  "truncation_side": "head"
+}
