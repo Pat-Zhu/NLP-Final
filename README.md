@@ -8,7 +8,9 @@ This three-person NLP project will examine how review length relates to the perf
 
 **Step 3 (2026-12-01):** E1 training and evaluation completed locally for TF-IDF + Logistic Regression, LSTM, and GRU. All 12 tests pass. Human review of the E1 code and results is still pending (see [WORK_LOG.md](WORK_LOG.md)). The next step is E2.
 
-**Step 4 (2026-12-03):** E2 completed on one NVIDIA RTX 4070 for both recurrent models at 128, 256, and 512 tokens. All six conditions were trained independently with the same E1 architecture, training split, validation split, test split, vocabulary, seed, and maximum training budget. All 15 tests pass. E3 remains to be done.
+**Step 4 (2026-12-03):** E2 completed on one NVIDIA RTX 4070 for both recurrent models at 128, 256, and 512 tokens. All six conditions were trained independently with the same E1 architecture, training split, validation split, test split, vocabulary, seed, and maximum training budget. All 15 tests pass.
+
+**Step 5 (2026-12-04):** E3 prepared a 48-review sheet, and Parautilitarian filled its review columns. Dataset labels were not changed. The other team members have not yet repeated that reading.
 
 ## Data and experimental protocol
 
@@ -119,12 +121,74 @@ The fraction of test reviews exceeding the token limit is 74.13% at 128, 28.21% 
 
 The six conditions were rerun on 2026-12-03 with `--retrain`. Their predictions and scores matched the earlier saved runs, while elapsed training times differed. All 24 overall/group Macro F1 values were independently recomputed from the saved predictions; validation and test rows, labels, and length groups were also checked against the fixed processed splits. The table above reports the rerun times.
 
+## Reproduce E3
+
+Run this from the repository root after E0, E1, and E2. E0 must already have written `data/processed/test.parquet`.
+
+```bash
+python scripts/run_e3.py
+python -m pytest -q tests/test_e3.py
+```
+
+The script does not train a model. It joins the official test text to saved predictions, assigns every test review to one error cell, and draws the annotation sample with seed 42. Recurrent predictions come from the matched E2 runs. TF-IDF predictions come from the E1 model. A review that matches more than one rule keeps the earliest cell in the table below. If `results/e3/annotation_sheet.csv` already contains notes, the script stops unless `--force` is passed.
+
+| E3 output | Location |
+| --- | --- |
+| Config snapshot | `results/e3/config_snapshot.json` |
+| Full-test cell counts | `results/e3/error_counts.csv` |
+| Sampled reviews, with the 256-token prefix and the dropped suffix | `results/e3/sample.csv` |
+| Same rows plus reviewer agreement, reason, and notes | `results/e3/annotation_sheet.csv` |
+
+## E3 sample
+
+These counts cover all 25,000 official test reviews. `sample_n` is the number copied onto the annotation sheet. `other` is everything that matches none of the six cells, including medium reviews and reviews the compared models got right.
+
+| Cell | Test reviews | Sampled | Rule |
+| --- | ---: | ---: | --- |
+| truncation_recovered | 637 | 12 | Long, more than 256 tokens, GRU-256 wrong, GRU-512 right |
+| still_truncated_and_wrong | 374 | 8 | Long, more than 512 tokens, GRU-512 wrong |
+| wrong_without_truncation | 43 | 8 | Long, 256 tokens or fewer, GRU-256 wrong, TF-IDF right |
+| both_wrong | 357 | 8 | Long, 512 tokens or fewer, GRU-512 wrong and TF-IDF wrong |
+| tfidf_only | 208 | 6 | Long, TF-IDF wrong and GRU-512 right, excluding `truncation_recovered` |
+| short_hurt_by_context | 327 | 6 | Short, GRU-128 right and GRU-512 wrong |
+| other | 23,054 | 0 | None of the six cells |
+
+The sheet has 48 reviews. The visible-long-review cell has only 43 test reviews, so its sample of 8 covers a larger share of that cell than the other samples do. Each row includes the cleaned review, its token count, the first 256 tokens, the dropped suffix, and the probability and prediction from TF-IDF, LSTM-256, LSTM-512, GRU-128, GRU-256, and GRU-512. Dataset labels stay in `label`.
+
+## E3 reading
+
+Parautilitarian (`reviewer` = `Parautilitarian`) filled `agrees_with_dataset_label`, `error_reason`, and `notes` on 2026-12-04. The other team members have not repeated that reading. The reading did not change `label`. Agreement means the prose supports the dataset's positive or negative label. Allowed reasons are `opinion_in_dropped_suffix`, `mixed_or_sarcasm`, `plot_without_clear_opinion`, `negation_or_contrast`, `dataset_label_looks_wrong`, and `other`. Re-running `scripts/run_e3.py` now stops, because the sheet has notes.
+
+Parautilitarian agrees with the dataset label on 42 of 48 reviews, is unsure on 4, and disagrees on 2. The disagreements are `test:16099`, whose ending judges the film as less bearable than real life while the label is positive, and `test:23361`, whose prose calls a Bond film overrated and only fair while the label is positive. The four unsure rows are an indirect theory essay (`test:15864`), a plot recap with almost no verdict (`test:16802`), a guilty-pleasure note whose last line is warmer than its negative label (`test:1641`), and a sarcastic plot summary whose recommendation may be a joke (`test:19397`).
+
+Reason counts on the 48 reviews:
+
+| Reason | Reviews |
+| --- | ---: |
+| negation_or_contrast | 15 |
+| mixed_or_sarcasm | 13 |
+| opinion_in_dropped_suffix | 9 |
+| other | 6 |
+| plot_without_clear_opinion | 3 |
+| dataset_label_looks_wrong | 2 |
+
+How those reasons sit in the proposal's comparison:
+
+- **Truncation explains most of the repairs, not most of the remaining long-review errors.** In `truncation_recovered`, 8 of 12 reviews put the verdict after token 256. Typical shape: early praise or plot, then a low score or "do not rent" in the suffix. GRU-256 follows the head. GRU-512 reaches the verdict. That matches the E2 rise in long-review Macro F1 from 256 to 512 tokens. It does not mean recurrent models are better than TF-IDF on long text. TF-IDF still leads that group in E1 and remains ahead of the best E2 GRU.
+- **Reviews that stay wrong at 512 tokens are usually not waiting on a later sentence.** In `still_truncated_and_wrong`, only 1 of 8 is a clear late score past token 512 (`test:17017`, a 9/10 near token 1000). Two are plot summaries, three keep a positive stance inside horror or dark-comedy wording, and one positive label does not match the ending. GRU-512 can still miss a verdict that is already in the first sentences (`test:23769`).
+- **When the long review fits in 256 tokens, TF-IDF's wins are mostly contrast.** In `wrong_without_truncation`, 4 of 8 praise something else, or praise and then reject it, and 3 are mixed. Nothing was dropped. The GRU final state follows the positive cluster. TF-IDF still has the rejecting words.
+- **Shared errors are mixed reviews, not a length effect.** In `both_wrong`, 6 of 8 are mixed and 2 turn on negation. Both families pick the same wrong pole of a review that argues both sides.
+- **The GRU's wins over TF-IDF have the same contrast shape, reversed.** In `tfidf_only`, 3 of 6 condemn a film while praising a book, another movie, or a quoted claim. One positive fan review is a list of violent effects, which pulls TF-IDF negative. One is a DVD inventory whose 7/10 is at the end. TF-IDF sees that ending and still misses it, so this cell is not a truncation result.
+- **Longer context can hurt a short review without dropping any tokens.** In `short_hurt_by_context`, 4 of 6 are contrast or negation inside reviews of 46 to 132 tokens. Several are shorter than 128 tokens, so the GRU-512 error is not caused by cutting the ending. This matches the E2 result that short-review Macro F1 does not rise as the limit goes from 128 to 512.
+
+Taken together, the proposal's length question splits in two. On long reviews, a higher token limit recovers errors whose verdict was cut off, and that is the main pattern in the 12 repaired cases. It does not make the GRU better than TF-IDF, and the errors that remain at 512 tokens are mostly mixed sentiment, negation, or plot summary. On short reviews, giving the GRU a 512-token budget can overturn a correct 128-token prediction even though the whole review was already visible.
+
 ## Planned experiment order
 
 1. **E0 - Data audit and smoke test:** Load the dataset, save split indices and summaries, verify labels and length groups, inspect duplicates, and run a 100-record smoke test.
 2. **E1 - Primary comparison:** Train TF-IDF + Logistic Regression, then LSTM and GRU. The recurrent models use a 256-token limit. Report overall and group-level Accuracy, positive-class F1, Macro F1, confusion matrices, supports, paired bootstrap confidence intervals for model differences, predictions, probabilities, and runtime.
 3. **E2 - Input truncation (completed):** Train LSTM and GRU separately with 128, 256, and 512 token limits under a matched budget; report truncation fractions and group-level Macro F1.
-4. **E3 - Error analysis:** Have team members review a stratified sample of held-out errors and distinguish their annotations from dataset labels.
+4. **E3 - Error analysis (Parautilitarian filled):** Draw a stratified sample of held-out errors, keep reviewer notes separate from dataset labels, and record why the sampled mistakes happen. The other team members have not repeated that reading.
 
 ## Team workflow
 
@@ -134,16 +198,22 @@ There are three human team members. Names, responsibilities, and actual contribu
 
 | Path | Purpose |
 | --- | --- |
-| `configs/base.yaml` | E0 source, split, and length protocol; model settings will be expanded later. |
+| `configs/base.yaml` | E0 source, split, and length protocol. |
+| `configs/truncation.yaml` | Matched E2 token limits and training budget. |
+| `configs/error_analysis.yaml` | E3 prediction paths, cell sample sizes, and annotation values. |
 | `src/data.py` | E0 source loading, cleaning, splitting, and audit helpers. |
 | `src/metrics.py` | Accuracy, Macro F1, confusion counts, and the paired bootstrap, written with NumPy. |
 | `src/rnn.py` | Tokenizer, training-only vocabulary, and the shared LSTM/GRU classifier. |
+| `src/truncation.py` | E2 truncation fractions and matched-review checks. |
+| `src/errors.py` | E3 error cells, sampling, and blank annotation columns. |
 | `scripts/run_data_audit.py` | Reproducible E0 entry point. |
 | `scripts/run_e1_*.py` | E1 training scripts and the combined report. |
-| `scripts/run_e2.py`, `src/truncation.py` | Matched E2 training, truncation fractions, and report. |
+| `scripts/run_e2.py` | Matched E2 training and report. |
+| `scripts/run_e3.py` | E3 cell counts and annotation sample. |
 | `tests/test_data.py` | Tests for split, cleaning, grouping, IDs, and duplicate warnings. |
 | `tests/test_e1.py` | Tests for the E1 metrics, tokenizer, vocabulary, and model. |
 | `tests/test_e2.py` | Tests for E2 truncation fractions, head retention, and matched reviews. |
+| `tests/test_e3.py` | Tests for E3 cell priority, sampling, and blank annotations. |
 | `data/` | Local dataset and split artifacts; raw data is not tracked by Git. |
 | `results/` | Generated metrics, predictions, figures, and logs. |
 | `WORK_LOG.md` | Human contributions, LLM use, and verification. |
@@ -157,12 +227,14 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-The E0 command performs data preparation and auditing only. E1 and E2 training commands are listed above.
+The E0 command performs data preparation and auditing only. E1, E2, and E3 commands are listed above.
 
 ## Decisions and deviations
 
 - The proposal allows Python 3.10 or newer; this initial setup targets Python 3.12 because its required libraries are available in the current environment. Compatibility with 3.10 has not been verified.
-- At the team's request, the project is being rebuilt one step at a time. E0, E1, and E2 have been run locally; E3 has not. E1 results are pending human review.
+- At the team's request, the project is being rebuilt one step at a time. E0, E1, and E2 have been run locally. E3 has a saved sample and Parautilitarian's reading of that sample. E1 code review is still open, and the other team members have not repeated the E3 sheet.
+- **E3 comparison set:** The error cells use E2 predictions for the LSTM and GRU, because those six runs share one device and training budget. TF-IDF uses the E1 predictions. The same official test ids are in every file. Cells are exclusive, so `both_wrong` counts only long reviews that both models miss and that fit in 512 tokens. Longer misses stay in `still_truncated_and_wrong`.
+- **E3 notes:** `reviewer` is `Parautilitarian` on all 48 rows. The notes are Parautilitarian's reading of the prose, kept in separate columns from `label`. They are not an average of the three team members, and another reader can disagree, especially on the 4 `unsure` rows.
 - **E2 hardware and comparison:** E2 retrained its own 256-token models on the same RTX 4070 as its 128- and 512-token conditions. These test scores differ from the E1 256-token CPU runs. Compare E2 token limits using the matched E2 runs; do not compare E1 CPU runtime directly with E2 GPU runtime. GPU training may vary across hardware despite a fixed seed.
 - **E2 model settings:** The E2 comparison deliberately holds the implemented E1 bidirectional architecture, Adam optimizer, dropout, and eight-epoch budget fixed while changing only the token limit. These settings differ from some defaults in the original proposal; the results should be interpreted as a comparison within this implemented architecture.
 - **E1 metrics:** the E1 plan listed positive-class F1, but E1 reports only Accuracy, Macro F1, support, and confusion counts (TN, FP, FN, TP). haolingyue made this choice. Positive-class F1 can still be computed from the saved confusion counts.

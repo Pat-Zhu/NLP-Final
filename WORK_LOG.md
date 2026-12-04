@@ -20,6 +20,8 @@ This log records work that has actually happened. Proposed responsibilities are 
 | 2026-12-01 | haolingyue | Started and directed E1: chose the TF-IDF + Logistic Regression, LSTM, and GRU models; set the code style; cut the reported metrics down to accuracy, Macro F1, and confusion counts, computed by hand instead of with `sklearn.metrics`; chose to keep the full official test set as the primary result and to treat duplicates as a sensitivity check. | Pending: the E1 code has not yet been reviewed line by line. |
 | 2026-12-03 | Pat-Zhu | Requested and directed the matched E2 input-limit experiment for LSTM and GRU at 128, 256, and 512 tokens. | Six conditions ran on the same GPU; 15 automated tests and independent prediction/metric checks passed. |
 | 2026-12-03 | Pat-Zhu | Wrote the current `scripts/run_e2.py` training and reporting flow and requested a complete E2 rerun. Codex helped fix the CLI, safe resume checks, and report generation from saved predictions, then ran the six conditions. | Fifteen tests passed. All six validation and test prediction files matched the fixed splits; all 24 overall/group Macro F1 values were independently recomputed. The rerun scores matched the earlier results. |
+| 2026-12-04 | Parautilitarian | Built the E3 sampler in `src/errors.py` and `scripts/run_e3.py`, assigned exclusive error cells on the saved E1 TF-IDF and E2 RNN test predictions, and wrote a 48-review sheet. | The sheet was generated from the saved predictions. |
+| 2026-12-04 | Parautilitarian | Read the 48 sampled reviews and filled `agrees_with_dataset_label`, `error_reason`, and `notes` in `results/e3/annotation_sheet.csv`. Reviewer id is `Parautilitarian`. Dataset labels were not edited. | The other team members have not repeated this reading. The sampler now refuses to overwrite the sheet unless `--force` is passed. |
 
 ## LLM use
 
@@ -28,3 +30,5 @@ The initial E0 setup, code, tests, and audit involved LLM assistance. Pat-Zhu di
 E1 is still in process. Details will be recorded after team review.
 
 Pat-Zhu completed and is responsible for E2 using Codex as a coding tool. Pat-Zhu wrote the current E2 runner; Codex helped correct its entry point and resume behavior and assisted with the E2 tests and six model runs. The scores and figure were checked against saved predictions, and all conditions used the same official test IDs.
+
+Parautilitarian built the E3 sample and filled the review columns on 2026-12-04. The reviewer id on all 48 rows is `Parautilitarian`. Dataset labels were not edited. The other team members have not repeated that reading.

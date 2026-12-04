@@ -1,0 +1,8 @@
+cell,n,sample_n,requested_n,rule
+truncation_recovered,637,12,12,"long review, more than 256 tokens, GRU-256 wrong, GRU-512 right"
+still_truncated_and_wrong,374,8,8,"long review, more than 512 tokens, GRU-512 wrong"
+wrong_without_truncation,43,8,8,"long review, 256 tokens or fewer, GRU-256 wrong, TF-IDF right"
+both_wrong,357,8,8,"long review, 512 tokens or fewer, GRU-512 wrong and TF-IDF wrong"
+tfidf_only,208,6,6,"long review, TF-IDF wrong and GRU-512 right, excluding reviews already counted as truncation_recovered"
+short_hurt_by_context,327,6,6,"short review, GRU-128 right and GRU-512 wrong"
+other,23054,0,0,test review that matches none of the six annotation cells
