@@ -3,10 +3,10 @@
   "max_tokens": 512,
   "best_epoch": 8,
   "validation_macro_f1": 0.886252583348019,
-  "train_seconds": 65.29567650001263,
+  "train_seconds": 431.28053529997123,
   "inference_seconds": {
-    "validation": 0.4068027999601327,
-    "test": 2.1182280000066385
+    "validation": 2.2451697000069544,
+    "test": 9.313754200004041
   },
   "vocab_size": 30000,
   "vocab_sha256": "cdfaf1a851eff4fa0bce9b11a58d1b8a23ea7d23fa0d458d762fb73bfb4f2657",
