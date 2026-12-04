@@ -19,6 +19,7 @@ This log records work that has actually happened. Proposed responsibilities are 
 | 2026-12-01 | Pat-Zhu | Took ownership of the current E0 code, reformatted `src/data.py`, and reviewed all current project files and E0 results. | Reviewed by Pat-Zhu; comparison with the previous code version shows formatting changes and no logic changes. |
 | 2026-12-01 | haolingyue | Started and directed E1: chose the TF-IDF + Logistic Regression, LSTM, and GRU models; set the code style; cut the reported metrics down to accuracy, Macro F1, and confusion counts, computed by hand instead of with `sklearn.metrics`; chose to keep the full official test set as the primary result and to treat duplicates as a sensitivity check. | Pending: the E1 code has not yet been reviewed line by line. |
 | 2026-12-03 | Pat-Zhu | Requested and directed the matched E2 input-limit experiment for LSTM and GRU at 128, 256, and 512 tokens. | Six conditions ran on the same GPU; 15 automated tests and independent prediction/metric checks passed. |
+| 2026-12-03 | Pat-Zhu | Wrote the current `scripts/run_e2.py` training and reporting flow and requested a complete E2 rerun. Codex helped fix the CLI, safe resume checks, and report generation from saved predictions, then ran the six conditions. | Fifteen tests passed. All six validation and test prediction files matched the fixed splits; all 24 overall/group Macro F1 values were independently recomputed. The rerun scores matched the earlier results. |
 
 ## LLM use
 
@@ -26,4 +27,4 @@ The initial E0 setup, code, tests, and audit involved LLM assistance. Pat-Zhu di
 
 E1 is still in process. Details will be recorded after team review.
 
-E2 code, tests, training, and report preparation involved LLM assistance under Pat-Zhu's direction. The generated scores and figure were checked against saved predictions; all conditions used the same official test IDs. Pat-Zhu's review of the E2 outputs is part of the team workflow.
+Pat-Zhu completed and is responsible for E2 using Codex as a coding tool. Pat-Zhu wrote the current E2 runner; Codex helped correct its entry point and resume behavior and assisted with the E2 tests and six model runs. The scores and figure were checked against saved predictions, and all conditions used the same official test IDs.

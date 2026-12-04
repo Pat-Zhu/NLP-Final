@@ -92,7 +92,7 @@ py -3.12 scripts/run_e2.py --config configs/truncation.yaml
 py -3.12 -m pytest -q
 ```
 
-The script runs all six conditions and skips a completed condition only when its saved configuration, vocabulary hash, source hash, and device match. Use `--only lstm_128` (or another model/limit pair) to resume one condition. The default device is CUDA when available, otherwise CPU; `--device cpu` selects CPU explicitly. The six E2 conditions use the same E1 model settings and seed 42, but each selects its own best epoch using validation Macro F1. No configuration was selected using the test scores. Token limits keep the beginning of each review.
+The script runs all six conditions and skips a completed condition only when its saved configuration, vocabulary hash, source hash, and device match. Use `--only lstm_128` (or another model/limit pair) to resume one condition. Add `--retrain` to rerun selected conditions even when matching outputs exist; the complete rerun used `py -3.12 -u scripts/run_e2.py --retrain`. The default device is CUDA when available, otherwise CPU; `--device cpu` selects CPU explicitly. The six E2 conditions use the same E1 model settings and seed 42, but each selects its own best epoch using validation Macro F1. No configuration was selected using the test scores. Token limits keep the beginning of each review.
 
 | E2 output | Location |
 | --- | --- |
@@ -108,14 +108,16 @@ These are test Macro F1 scores from the six matched RTX 4070 runs. Each row eval
 
 | Model | Max tokens | All | Short | Medium | Long | Train time (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| LSTM | 128 | 0.8270 | 0.8750 | 0.8343 | 0.7668 | 47.7 |
-| LSTM | 256 | 0.8502 | 0.8701 | 0.8663 | 0.8109 | 58.1 |
-| LSTM | 512 | 0.8563 | 0.8653 | 0.8602 | 0.8420 | 65.6 |
-| GRU | 128 | 0.8308 | 0.8786 | 0.8396 | 0.7690 | 24.2 |
-| GRU | 256 | 0.8701 | 0.8936 | 0.8842 | 0.8292 | 39.6 |
-| GRU | 512 | 0.8754 | 0.8875 | 0.8784 | 0.8584 | 65.3 |
+| LSTM | 128 | 0.8270 | 0.8750 | 0.8343 | 0.7668 | 119.5 |
+| LSTM | 256 | 0.8502 | 0.8701 | 0.8663 | 0.8109 | 238.0 |
+| LSTM | 512 | 0.8563 | 0.8653 | 0.8602 | 0.8420 | 384.0 |
+| GRU | 128 | 0.8308 | 0.8786 | 0.8396 | 0.7690 | 121.7 |
+| GRU | 256 | 0.8701 | 0.8936 | 0.8842 | 0.8292 | 232.1 |
+| GRU | 512 | 0.8754 | 0.8875 | 0.8784 | 0.8584 | 431.3 |
 
 The fraction of test reviews exceeding the token limit is 74.13% at 128, 28.21% at 256, and 7.23% at 512. In the long group the corresponding fractions are 100%, 89.21%, and 22.87%. In these runs, both models have higher long-review Macro F1 with more context; short and medium reviews do not improve monotonically. These single-seed results do not establish that truncation alone caused the differences.
+
+The six conditions were rerun on 2026-12-03 with `--retrain`. Their predictions and scores matched the earlier saved runs, while elapsed training times differed. All 24 overall/group Macro F1 values were independently recomputed from the saved predictions; validation and test rows, labels, and length groups were also checked against the fixed processed splits. The table above reports the rerun times.
 
 ## Planned experiment order
 
