@@ -1,7 +1,4 @@
-# E1: train the LSTM or GRU
-# python scripts/run_e1_rnn.py lstm
-# python scripts/run_e1_rnn.py gru
-# (an optional 2nd number changes the token limit, for E2 later: python scripts/run_e1_rnn.py lstm 512)
+# E1: train lstm or gru (python scripts/run_e1_rnn.py lstm)
 import json
 import random
 import sys

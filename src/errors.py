@@ -1,231 +1,151 @@
-"""E3 helpers for exclusive error cells and the annotation sample."""
-
-from __future__ import annotations
-
+# E3 helper functions
 import numpy as np
 import pandas as pd
 
 from src.truncation import check_matched_predictions
 
-PREFIX_TOKENS = 256
-LONG_TOKEN_LIMIT = 512
+PREFIX_TOKENS = 256  # what the 256-token models see
+LONG_TOKEN_LIMIT = 512  # what the 512-token models see
 
-CELL_ORDER = (
+# first matching cell wins
+CELL_ORDER = [
     "truncation_recovered",
     "still_truncated_and_wrong",
     "wrong_without_truncation",
     "both_wrong",
     "tfidf_only",
     "short_hurt_by_context",
-)
+]
 
+# each rule in words (goes into error_counts.csv)
 CELL_RULES = {
-    "truncation_recovered": (
-        "long review, more than 256 tokens, GRU-256 wrong, GRU-512 right"
-    ),
-    "still_truncated_and_wrong": (
-        "long review, more than 512 tokens, GRU-512 wrong"
-    ),
-    "wrong_without_truncation": (
-        "long review, 256 tokens or fewer, GRU-256 wrong, TF-IDF right"
-    ),
-    "both_wrong": (
-        "long review, 512 tokens or fewer, GRU-512 wrong and TF-IDF wrong"
-    ),
-    "tfidf_only": (
-        "long review, TF-IDF wrong and GRU-512 right, "
-        "excluding reviews already counted as truncation_recovered"
-    ),
+    "truncation_recovered": "long review, more than 256 tokens, GRU-256 wrong, GRU-512 right",
+    "still_truncated_and_wrong": "long review, more than 512 tokens, GRU-512 wrong",
+    "wrong_without_truncation": "long review, 256 tokens or fewer, GRU-256 wrong, TF-IDF right",
+    "both_wrong": "long review, 512 tokens or fewer, GRU-512 wrong and TF-IDF wrong",
+    "tfidf_only": ("long review, TF-IDF wrong and GRU-512 right, "
+                   "excluding reviews already counted as truncation_recovered"),
     "short_hurt_by_context": "short review, GRU-128 right and GRU-512 wrong",
     "other": "test review that matches none of the six annotation cells",
 }
 
-MODEL_NAMES = ("tfidf", "lstm_256", "lstm_512", "gru_128", "gru_256", "gru_512")
+# tf-idf from E1, rnns from E2
+MODEL_NAMES = ["tfidf", "lstm_256", "lstm_512", "gru_128", "gru_256", "gru_512"]
 
-ANNOTATION_COLUMNS = (
-    "reviewer",
-    "agrees_with_dataset_label",
-    "error_reason",
-    "notes",
-)
+# filled in by hand
+ANNOTATION_COLUMNS = ["reviewer", "agrees_with_dataset_label", "error_reason", "notes"]
 
-SAMPLE_COLUMNS = (
-    "review_id",
-    "cell",
-    "length_group",
-    "label",
-    "word_count",
-    "token_count",
-    "truncated_at_256",
-    "truncated_at_512",
-    "tfidf_prob",
-    "tfidf_pred",
-    "lstm_256_prob",
-    "lstm_256_pred",
-    "lstm_512_prob",
-    "lstm_512_pred",
-    "gru_128_prob",
-    "gru_128_pred",
-    "gru_256_prob",
-    "gru_256_pred",
-    "gru_512_prob",
-    "gru_512_pred",
-    "text_clean",
-    "prefix_256",
-    "dropped_suffix",
-)
+# columns of sample.csv, prob + pred for each model
+SAMPLE_COLUMNS = ["review_id", "cell", "length_group", "label", "word_count", "token_count",
+                  "truncated_at_256", "truncated_at_512"]
+for name in MODEL_NAMES:
+    SAMPLE_COLUMNS += [f"{name}_prob", f"{name}_pred"]
+SAMPLE_COLUMNS += ["text_clean", "prefix_256", "dropped_suffix"]
 
 
-def prefix_and_suffix(tokens: list[str], limit: int = PREFIX_TOKENS) -> tuple[str, str]:
-    """Return the head the 256-token models kept and the tail they never saw."""
-    if limit < 1:
-        raise ValueError("Token prefix must be at least one token")
+def prefix_and_suffix(tokens, limit=PREFIX_TOKENS):
+    # the part the model saw, and the part it never saw
     return " ".join(tokens[:limit]), " ".join(tokens[limit:])
 
 
-def assign_cell(
-    length_group: str,
-    token_count: int,
-    label: int,
-    tfidf_pred: int,
-    gru128_pred: int,
-    gru256_pred: int,
-    gru512_pred: int,
-) -> str:
-    """Assign one cell. Earlier cells win when a review matches more than one rule."""
-    tfidf_wrong = tfidf_pred != label
-    gru128_wrong = gru128_pred != label
-    gru256_wrong = gru256_pred != label
-    gru512_wrong = gru512_pred != label
-    if length_group == "long" and token_count > PREFIX_TOKENS and gru256_wrong and not gru512_wrong:
+def assign_cell(row):
+    # same order as CELL_ORDER
+    long = row["length_group"] == "long"
+    tokens = row["token_count"]
+    tfidf_wrong = row["tfidf_pred"] != row["label"]
+    gru128_wrong = row["gru_128_pred"] != row["label"]
+    gru256_wrong = row["gru_256_pred"] != row["label"]
+    gru512_wrong = row["gru_512_pred"] != row["label"]
+
+    # gru-256 wrong but gru-512 right -> the end of the review helped
+    if long and tokens > PREFIX_TOKENS and gru256_wrong and not gru512_wrong:
         return "truncation_recovered"
-    if length_group == "long" and token_count > LONG_TOKEN_LIMIT and gru512_wrong:
+    # still cut at 512 and still wrong
+    if long and tokens > LONG_TOKEN_LIMIT and gru512_wrong:
         return "still_truncated_and_wrong"
-    if (
-        length_group == "long"
-        and token_count <= PREFIX_TOKENS
-        and gru256_wrong
-        and not tfidf_wrong
-    ):
+    # nothing was cut, gru wrong but tf-idf right
+    if long and tokens <= PREFIX_TOKENS and gru256_wrong and not tfidf_wrong:
         return "wrong_without_truncation"
-    if length_group == "long" and gru512_wrong and tfidf_wrong:
+    # both model types wrong
+    if long and gru512_wrong and tfidf_wrong:
         return "both_wrong"
-    if length_group == "long" and tfidf_wrong and not gru512_wrong:
+    # gru right, tf-idf wrong
+    if long and tfidf_wrong and not gru512_wrong:
         return "tfidf_only"
-    if length_group == "short" and not gru128_wrong and gru512_wrong:
+    # short review where more context made gru worse
+    if row["length_group"] == "short" and not gru128_wrong and gru512_wrong:
         return "short_hurt_by_context"
     return "other"
 
 
-def build_analysis_frame(
-    reviews: pd.DataFrame,
-    predictions: dict[str, pd.DataFrame],
-    token_lists: list[list[str]],
-) -> pd.DataFrame:
-    """Join test text to matched predictions and assign an error cell to every review."""
-    if list(predictions) != list(MODEL_NAMES):
-        raise ValueError("Predictions must provide the six E3 models in a fixed order")
-    if len(token_lists) != len(reviews):
-        raise ValueError("Token lists and test reviews have different lengths")
+def build_analysis_frame(reviews, predictions, token_lists):
+    # one row per test review with all 6 predictions and its cell
     base = reviews.reset_index(drop=True)
-    required = {"review_id", "label", "length_group", "word_count", "text_clean"}
-    missing = required - set(base.columns)
-    if missing:
-        raise ValueError(f"Test table is missing {sorted(missing)}")
+    # all 6 files must be the same reviews in the same order
     for name in MODEL_NAMES:
         check_matched_predictions(base, predictions[name].reset_index(drop=True))
 
-    frame = base.loc[:, ["review_id", "label", "length_group", "word_count", "text_clean"]].copy()
+    frame = base[["review_id", "label", "length_group", "word_count", "text_clean"]].copy()
     frame["token_count"] = [len(tokens) for tokens in token_lists]
-    prefixes, suffixes = zip(*(prefix_and_suffix(tokens) for tokens in token_lists))
-    frame["prefix_256"] = prefixes
-    frame["dropped_suffix"] = suffixes
+    # what got cut at 256 tokens
+    split_text = [prefix_and_suffix(tokens) for tokens in token_lists]
+    frame["prefix_256"] = [prefix for prefix, _ in split_text]
+    frame["dropped_suffix"] = [suffix for _, suffix in split_text]
     frame["truncated_at_256"] = (frame["token_count"] > PREFIX_TOKENS).astype(int)
     frame["truncated_at_512"] = (frame["token_count"] > LONG_TOKEN_LIMIT).astype(int)
+    # add prob + pred for each model
     for name in MODEL_NAMES:
-        prediction = predictions[name].reset_index(drop=True)
-        frame[f"{name}_prob"] = prediction["prob"].to_numpy()
-        frame[f"{name}_pred"] = prediction["pred"].astype(int).to_numpy()
-    frame["cell"] = [
-        assign_cell(
-            group,
-            int(tokens),
-            int(label),
-            int(tfidf_pred),
-            int(gru128_pred),
-            int(gru256_pred),
-            int(gru512_pred),
-        )
-        for group, tokens, label, tfidf_pred, gru128_pred, gru256_pred, gru512_pred in zip(
-            frame["length_group"],
-            frame["token_count"],
-            frame["label"],
-            frame["tfidf_pred"],
-            frame["gru_128_pred"],
-            frame["gru_256_pred"],
-            frame["gru_512_pred"],
-            strict=True,
-        )
-    ]
-    return frame.loc[:, ["review_id", "cell", *SAMPLE_COLUMNS[2:]]]
+        pred = predictions[name].reset_index(drop=True)
+        frame[f"{name}_prob"] = pred["prob"].to_numpy()
+        frame[f"{name}_pred"] = pred["pred"].astype(int).to_numpy()
+    # put every review in one cell
+    frame["cell"] = [assign_cell(row) for _, row in frame.iterrows()]
+    return frame[SAMPLE_COLUMNS]
 
 
-def select_sample(
-    frame: pd.DataFrame, sample_sizes: dict[str, int], seed: int
-) -> pd.DataFrame:
-    """Draw a fixed-seed sample from each annotation cell, in cell priority order."""
-    unknown = set(sample_sizes) - set(CELL_ORDER)
-    if unknown or set(CELL_ORDER) - set(sample_sizes):
-        raise ValueError("Sample sizes must name the six annotation cells")
+def select_sample(frame, sample_sizes, seed):
+    # random reviews from each cell, same seed -> same sample
     rng = np.random.default_rng(seed)
     parts = []
     for cell in CELL_ORDER:
-        requested = int(sample_sizes[cell])
-        if requested < 0:
-            raise ValueError(f"Negative sample size for {cell}")
         pool = frame.index[frame["cell"] == cell].to_numpy()
-        take = min(requested, len(pool))
+        take = min(sample_sizes[cell], len(pool))  # a cell can be smaller than what we asked for
         if take == 0:
             continue
-        chosen = np.sort(rng.choice(pool, size=take, replace=False))
+        chosen = np.sort(rng.choice(pool, size=take, replace=False))  # sorted so they stay in test order
         parts.append(frame.loc[chosen])
-    if not parts:
-        return frame.iloc[0:0].loc[:, SAMPLE_COLUMNS].copy()
-    return pd.concat(parts, ignore_index=True).loc[:, SAMPLE_COLUMNS]
+    if not parts:  # nothing sampled (only happens in the tests)
+        return frame.iloc[0:0][SAMPLE_COLUMNS].copy()
+    return pd.concat(parts, ignore_index=True)[SAMPLE_COLUMNS]
 
 
-def error_count_frame(
-    frame: pd.DataFrame, sample: pd.DataFrame, sample_sizes: dict[str, int]
-) -> pd.DataFrame:
-    """Count the full test population and the number of reviews actually sampled."""
+def error_count_frame(frame, sample, sample_sizes):
+    # size of each cell in the full test set, and how many we sampled
     rows = []
-    for cell in (*CELL_ORDER, "other"):
-        rows.append(
-            {
-                "cell": cell,
-                "n": int((frame["cell"] == cell).sum()),
-                "sample_n": int((sample["cell"] == cell).sum()) if len(sample) else 0,
-                "requested_n": int(sample_sizes.get(cell, 0)),
-                "rule": CELL_RULES[cell],
-            }
-        )
+    for cell in CELL_ORDER + ["other"]:
+        rows.append({
+            "cell": cell,
+            "n": int((frame["cell"] == cell).sum()),
+            "sample_n": int((sample["cell"] == cell).sum()),
+            "requested_n": int(sample_sizes.get(cell, 0)),
+            "rule": CELL_RULES[cell],
+        })
     return pd.DataFrame(rows)
 
 
-def annotation_sheet(sample: pd.DataFrame) -> pd.DataFrame:
-    """Copy the sample and leave human fields blank so they stay distinct from labels."""
-    sheet = sample.loc[:, SAMPLE_COLUMNS].copy()
+def annotation_sheet(sample):
+    # sample + empty columns for the reviewer
+    sheet = sample[SAMPLE_COLUMNS].copy()
     for column in ANNOTATION_COLUMNS:
         sheet[column] = ""
     return sheet
 
 
-def annotations_started(sheet: pd.DataFrame) -> bool:
-    """True when a person has typed anything into an annotation column."""
+def annotations_started(sheet):
+    # so we don't overwrite someone's notes
     for column in ANNOTATION_COLUMNS:
-        if column not in sheet.columns:
-            continue
-        values = sheet[column].fillna("").astype(str).str.strip()
-        if values.ne("").any():
-            return True
+        if column in sheet.columns:
+            values = sheet[column].fillna("").astype(str).str.strip()
+            if (values != "").any():
+                return True
     return False

@@ -1,4 +1,4 @@
-# tokenizer, vocab and the LSTM/GRU model for E1 (also reused for E2)
+# tokenizer, vocab and the rnn model
 import re
 from collections import Counter
 

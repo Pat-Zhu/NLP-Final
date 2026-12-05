@@ -1,4 +1,4 @@
-# metrics for E1, written by hand with numpy instead of using sklearn.metrics
+# metrics by hand with numpy
 import numpy as np
 
 

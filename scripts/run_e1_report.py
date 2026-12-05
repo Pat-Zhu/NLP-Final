@@ -1,5 +1,4 @@
-# E1 results: put the 3 models together (run after the 3 training scripts)
-
+# E1: compare the 3 models
 import sys
 from itertools import combinations
 from pathlib import Path

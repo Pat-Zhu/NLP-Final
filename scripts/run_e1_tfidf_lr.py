@@ -1,5 +1,4 @@
-# E1 baseline: TF-IDF + logistic regression
-# run from the repo root: python scripts/run_e1_tfidf_lr.py
+# E1: tf-idf + logistic regression
 import json
 import sys
 import time

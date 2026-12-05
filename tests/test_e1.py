@@ -1,4 +1,4 @@
-# small checks for the E1 code
+# tests for E1
 import numpy as np
 import pandas as pd
 import torch
