@@ -2,18 +2,34 @@
 
 from __future__ import annotations
 
-def truncation_rows(split: str, token_lists: list[list[str]], groups: list[str], limit: int) -> list[dict]:
+
+def truncation_rows(
+    split: str, token_lists: list[list[str]], groups: list[str], limit: int
+) -> list[dict]:
     if len(token_lists) != len(groups) or limit < 1:
         raise ValueError("Token lists, groups, and token limit are inconsistent")
+    # Keep E0's word-count groups, and use RNN tokens to decide whether a review is cut.
+    reviews = list(zip(map(len, token_lists), groups, strict=True))
     rows = []
     for group in ("all", "short", "medium", "long"):
-        lengths = [len(tokens) for tokens, item_group in zip(token_lists, groups, strict=True)
-                   if group == "all" or item_group == group]
-        count = len(lengths)
-        truncated = sum(length > limit for length in lengths)
-        rows.append({"split": split, "length_group": group, "max_tokens": limit,
-                     "n": count, "truncated_n": truncated,
-                     "truncated_fraction": truncated / count if count else 0.0})
+        count = 0
+        truncated = 0
+        for token_count, review_group in reviews:
+            if group != "all" and group != review_group:
+                continue
+            count += 1
+            if token_count > limit:
+                truncated += 1
+        rows.append(
+            {
+                "split": split,
+                "length_group": group,
+                "max_tokens": limit,
+                "n": count,
+                "truncated_n": truncated,
+                "truncated_fraction": truncated / count if count else 0.0,
+            }
+        )
     return rows
 
 
@@ -25,5 +41,6 @@ def check_matched_predictions(reference, candidate) -> None:
     for column in columns:
         if reference[column].tolist() != candidate[column].tolist():
             raise ValueError(f"Prediction files disagree on {column}")
-    if len(reference) != len(set(reference["review_id"])):
+    review_ids = reference["review_id"]
+    if len(review_ids) != len(set(review_ids)):
         raise ValueError("Duplicate review IDs in predictions")
