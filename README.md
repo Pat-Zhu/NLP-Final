@@ -6,7 +6,7 @@ This three-person NLP project will examine how review length relates to the perf
 
 **Step 2 (2026-11-30):** E0 data pipeline and audit completed locally. The official labeled splits were read from a freshly downloaded Stanford archive. The resulting train/validation/test partitions contain 20,000/5,000/25,000 reviews. Six E0 tests pass.
 
-**Step 3 (2026-12-01):** E1 training and evaluation completed locally for TF-IDF + Logistic Regression, LSTM, and GRU. All 12 tests pass. Human review of the E1 code and results is still pending (see [WORK_LOG.md](WORK_LOG.md)). The next step is E2.
+**Step 3 (2026-12-01):** E1 training and evaluation completed locally for TF-IDF + Logistic Regression, LSTM, and GRU. All 12 tests pass. haolingyue reviewed the E1 code and results on 2026-12-04 (see [WORK_LOG.md](WORK_LOG.md)). The next step is E2.
 
 **Step 4 (2026-12-03):** E2 completed on one NVIDIA RTX 4070 for both recurrent models at 128, 256, and 512 tokens. All six conditions were trained independently with the same E1 architecture, training split, validation split, test split, vocabulary, seed, and maximum training budget. All 15 tests pass.
 
@@ -232,7 +232,7 @@ The E0 command performs data preparation and auditing only. E1, E2, and E3 comma
 ## Decisions and deviations
 
 - The proposal allows Python 3.10 or newer; this initial setup targets Python 3.12 because its required libraries are available in the current environment. Compatibility with 3.10 has not been verified.
-- At the team's request, the project is being rebuilt one step at a time. E0, E1, and E2 have been run locally. E3 has a saved sample and Parautilitarian's reading of that sample. E1 code review is still open, and the other team members have not repeated the E3 sheet.
+- At the team's request, the project is being rebuilt one step at a time. E0, E1, and E2 have been run locally. E3 has a saved sample and Parautilitarian's reading of that sample. E1 code review is complete, and the other team members have not repeated the E3 sheet.
 - **E3 comparison set:** The error cells use E2 predictions for the LSTM and GRU, because those six runs share one device and training budget. TF-IDF uses the E1 predictions. The same official test ids are in every file. Cells are exclusive, so `both_wrong` counts only long reviews that both models miss and that fit in 512 tokens. Longer misses stay in `still_truncated_and_wrong`.
 - **E3 notes:** `reviewer` is `Parautilitarian` on all 48 rows. The notes are Parautilitarian's reading of the prose, kept in separate columns from `label`. They are not an average of the three team members, and another reader can disagree, especially on the 4 `unsure` rows.
 - **E2 hardware and comparison:** E2 retrained its own 256-token models on the same RTX 4070 as its 128- and 512-token conditions. These test scores differ from the E1 256-token CPU runs. Compare E2 token limits using the matched E2 runs; do not compare E1 CPU runtime directly with E2 GPU runtime. GPU training may vary across hardware despite a fixed seed.
