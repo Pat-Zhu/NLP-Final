@@ -33,23 +33,6 @@ def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def save_length_histogram(frames, cutoffs, path: Path) -> None:
-    lower, upper = cutoffs
-    fig, ax = plt.subplots(figsize=(9, 5))
-    # Use densities so the smaller validation split can share the same scale.
-    for split, frame in frames.items():
-        ax.hist(frame["word_count"], bins=60, histtype="step", density=True, label=split)
-    ax.axvline(lower, color="black", linestyle="--", label="train 33.3% cutoff")
-    ax.axvline(upper, color="gray", linestyle="--", label="train 66.7% cutoff")
-    ax.set_xlabel("Words in cleaned, untruncated review")
-    ax.set_ylabel("Density")
-    ax.set_title("IMDb review lengths by split")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(path, dpi=160)
-    plt.close(fig)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "base.yaml")
@@ -65,51 +48,40 @@ def main() -> None:
     processed_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    source_url = dataset["archive_url"]
     records, hashes, archive_hash = load_stanford_archive(
-        raw_dir,
-        source_url,
-        dataset["official_train_size"],
-        dataset["official_test_size"],
+        raw_dir, dataset["archive_url"], dataset["official_train_size"], dataset["official_test_size"]
     )
-    raw_train = records["train"]
-    raw_test = records["test"]
-
-    # Take validation from Stanford's training split and keep the official test split intact.
-    train_labels = [row["label"] for row in raw_train]
-    split_seed = dataset["split_seed"]
+    raw_train, raw_test = records["train"], records["test"]
+    train_hash, test_hash = hashes["train"], hashes["test"]
+    source_url = dataset["archive_url"]
     train_indices, validation_indices = stratified_indices(
-        train_labels, dataset["validation_size"], split_seed
+        [row["label"] for row in raw_train], dataset["validation_size"], dataset["split_seed"]
     )
-    test_indices = list(range(len(raw_test)))
     frames = {
         "train": make_frame(raw_train, "train", train_indices, "train"),
         "validation": make_frame(raw_train, "train", validation_indices, "validation"),
-        "test": make_frame(raw_test, "test", test_indices, "test"),
+        "test": make_frame(raw_test, "test", list(range(len(raw_test))), "test"),
     }
-    review_ids = []
-    for frame in frames.values():
-        review_ids.extend(frame["review_id"])
-    if len(set(review_ids)) != len(review_ids):
+    if len({review_id for frame in frames.values() for review_id in frame["review_id"]}) != sum(
+        len(frame) for frame in frames.values()
+    ):
         raise ValueError("Split review IDs overlap")
 
-    # Fit the word-count cutoffs once so the groups mean the same thing in every split.
-    train_lengths = frames["train"]["word_count"].tolist()
-    quantiles = config["length_groups"]["quantiles"]
-    cutoffs = length_cutoffs(train_lengths, quantiles)
+    cutoffs = length_cutoffs(frames["train"]["word_count"].tolist(), config["length_groups"]["quantiles"])
     for frame in frames.values():
         frame["length_group"] = frame["word_count"].map(lambda count: length_group(count, cutoffs))
 
-    # The JSONL hashes tell us which ordered source files these indices refer to.
-    split_info = {
-        "split_seed": split_seed,
-        "official_train_sha256": hashes["train"],
-        "official_test_sha256": hashes["test"],
-        "train_indices": train_indices,
-        "validation_indices": validation_indices,
-        "test_indices": test_indices,
-    }
-    write_json(ROOT / "data" / "split_indices.json", split_info)
+    write_json(
+        ROOT / "data" / "split_indices.json",
+        {
+            "split_seed": dataset["split_seed"],
+            "official_train_sha256": train_hash,
+            "official_test_sha256": test_hash,
+            "train_indices": train_indices,
+            "validation_indices": validation_indices,
+            "test_indices": list(range(len(raw_test))),
+        },
+    )
     for split, frame in frames.items():
         frame.to_parquet(processed_dir / f"{split}.parquet", index=False)
 
@@ -122,12 +94,12 @@ def main() -> None:
         "download_endpoint": source_url,
         "archive_sha256": archive_hash,
         "dataset_source": dataset["source"],
-        "raw_sha256": hashes,
+        "raw_sha256": {"train": train_hash, "test": test_hash},
         "official_counts": {"train": len(raw_train), "test": len(raw_test)},
         "split_counts": {split: len(frame) for split, frame in frames.items()},
         "class_counts": {split: class_counts(frame) for split, frame in frames.items()},
         "length_quantiles_from_train_only": {
-            "requested": quantiles,
+            "requested": config["length_groups"]["quantiles"],
             "lower_words": cutoffs[0],
             "upper_words": cutoffs[1],
         },
@@ -136,10 +108,9 @@ def main() -> None:
     write_json(output_dir / "audit.json", audit)
     write_json(output_dir / "config_snapshot.json", config)
 
-    # Spot-check 50 processed training reviews from each sentiment class.
+    # A balanced 100-review check of the processed training rows; not a training run.
     smoke = frames["train"].groupby("label", group_keys=False).head(50)
-    smoke_groups = set(smoke["length_group"])
-    if len(smoke) != 100 or not smoke_groups.issubset({"short", "medium", "long"}):
+    if len(smoke) != 100 or set(smoke["length_group"]) - {"short", "medium", "long"}:
         raise ValueError("The 100-review smoke check failed")
     write_json(
         output_dir / "smoke_test.json",
@@ -152,19 +123,20 @@ def main() -> None:
         },
     )
 
-    save_length_histogram(frames, cutoffs, output_dir / "length_histogram.png")
+    fig, ax = plt.subplots(figsize=(9, 5))
+    for split, frame in frames.items():
+        ax.hist(frame["word_count"], bins=60, histtype="step", density=True, label=split)
+    ax.axvline(cutoffs[0], color="black", linestyle="--", label="train 33.3% cutoff")
+    ax.axvline(cutoffs[1], color="gray", linestyle="--", label="train 66.7% cutoff")
+    ax.set(xlabel="Words in cleaned, untruncated review", ylabel="Density", title="IMDb review lengths by split")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(output_dir / "length_histogram.png", dpi=160)
+    plt.close(fig)
 
-    duplicate_warnings = {}
-    for name, details in duplicates.items():
-        if isinstance(details, dict):
-            duplicate_warnings[name] = details["cross_split_groups"]
-    console_summary = {
-        "split_counts": audit["split_counts"],
-        "class_counts": audit["class_counts"],
-        "length_cutoffs": audit["length_quantiles_from_train_only"],
-        "duplicate_warnings": duplicate_warnings,
-    }
-    print(json.dumps(console_summary, indent=2))
+    print(json.dumps({"split_counts": audit["split_counts"], "class_counts": audit["class_counts"],
+                      "length_cutoffs": audit["length_quantiles_from_train_only"],
+                      "duplicate_warnings": {k: v["cross_split_groups"] for k, v in duplicates.items() if isinstance(v, dict)}}, indent=2))
     print(f"Saved E0 outputs to {output_dir}")
 
 

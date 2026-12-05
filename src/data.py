@@ -23,8 +23,7 @@ LABELED_MEMBER_RE = re.compile(r"^aclImdb/(train|test)/(pos|neg)/[^/]+\.txt$")
 
 def clean_review(text: str) -> str:
     """Replace HTML line breaks and collapse whitespace without removing negations."""
-    text = BR_RE.sub(" ", text)
-    return SPACE_RE.sub(" ", text).strip()
+    return SPACE_RE.sub(" ", BR_RE.sub(" ", text)).strip()
 
 
 def word_count(cleaned_text: str) -> int:
@@ -80,7 +79,6 @@ def load_stanford_archive(
     raw_dir.mkdir(parents=True, exist_ok=True)
     archive = raw_dir / "aclImdb_v1.tar.gz"
     if not archive.exists():
-        # Move the .part file into place once the download finishes.
         temporary = archive.with_suffix(".tar.gz.part")
         try:
             with requests.get(url, stream=True, timeout=60) as response:
@@ -98,24 +96,23 @@ def load_stanford_archive(
     with tarfile.open(archive, mode="r:gz") as tar:
         for member in tar:
             match = LABELED_MEMBER_RE.fullmatch(member.name)
-            if match is None or not member.isfile():
+            if not (member.isfile() and match):
                 continue
-            split, sentiment = match.groups()
             file = tar.extractfile(member)
             if file is None:
                 raise ValueError(f"Could not read archive member {member.name}")
             text = file.read().decode("utf-8")
-            label = 1 if sentiment == "pos" else 0
-            source_rows[split].append((member.name, text, label))
+            label = 1 if match.group(2) == "pos" else 0
+            source_rows[match.group(1)].append((member.name, text, label))
 
     records_by_split = {}
     hashes = {}
     for split, expected in (("train", expected_train), ("test", expected_test)):
-        # The sort fixes source indices even if the files arrive in a different archive order.
         rows = sorted(source_rows[split], key=lambda item: item[0])
-        label_counts = Counter(label for _, _, label in rows)
-        expected_counts = {0: expected // 2, 1: expected // 2}
-        if len(rows) != expected or label_counts != expected_counts:
+        if len(rows) != expected or Counter(label for _, _, label in rows) != {
+            0: expected // 2,
+            1: expected // 2,
+        }:
             raise ValueError(f"Unexpected labeled counts in Stanford {split} archive")
         records = [
             {"source_index": index, "source_file": name, "text": text, "label": label}
@@ -135,7 +132,6 @@ def make_frame(
     records: list[dict], source_split: str, indices: list[int], split: str
 ) -> pd.DataFrame:
     selected = [records[i] for i in indices]
-    # Validation rows keep their train:<index> IDs from the official source split.
     frame = pd.DataFrame(
         {
             "review_id": [f"{source_split}:{i}" for i in indices],
@@ -145,7 +141,6 @@ def make_frame(
         }
     )
     frame["text_clean"] = frame["text_raw"].map(clean_review)
-    # Length groups use the whole review, before E2 applies any token limit.
     frame["word_count"] = frame["text_clean"].map(word_count)
     frame["split"] = split
     if frame["text_clean"].eq("").any():
@@ -161,27 +156,27 @@ def duplicate_audit(frames: dict[str, pd.DataFrame]) -> dict:
             frame["review_id"], frame["text_clean"], strict=True
         ):
             exact = hashlib.sha256(text.encode("utf-8")).hexdigest()
-            # Use this extra normalization only to flag candidates in the audit.
-            normalized = PUNCT_RE.sub(" ", text.lower())
-            normalized = SPACE_RE.sub(" ", normalized).strip()
+            normalized = SPACE_RE.sub(" ", PUNCT_RE.sub(" ", text.lower())).strip()
             candidate = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-            review = (split, review_id)
-            groups["exact"][exact].append(review)
-            groups["normalized_candidate"][candidate].append(review)
+            groups["exact"][exact].append((split, review_id))
+            groups["normalized_candidate"][candidate].append((split, review_id))
 
     report = {}
     for name, fingerprints in groups.items():
         duplicates = [members for members in fingerprints.values() if len(members) > 1]
-        cross_split = []
+        cross_split = [
+            members
+            for members in duplicates
+            if len({split for split, _ in members}) > 1
+        ]
         pair_counts: Counter[str] = Counter()
         affected_ids: dict[str, set[str]] = defaultdict(set)
-        for members in duplicates:
-            member_splits = {split for split, _ in members}
-            if len(member_splits) < 2:
-                continue
-            cross_split.append(members)
-            splits = [split for split in ("train", "validation", "test") if split in member_splits]
-            # Count groups per pair of splits. A group can contain several reviews.
+        for members in cross_split:
+            splits = [
+                split
+                for split in ("train", "validation", "test")
+                if split in {s for s, _ in members}
+            ]
             for left, right in combinations(splits, 2):
                 pair_counts[f"{left}|{right}"] += 1
             for split, review_id in members:
@@ -211,22 +206,22 @@ def split_summary(
     rows = []
     for split, frame in frames.items():
         for group in ("all", "short", "medium", "long"):
-            part = frame
-            if group != "all":
-                part = frame.loc[frame["length_group"] == group]
+            part = (
+                frame if group == "all" else frame.loc[frame["length_group"] == group]
+            )
             lengths = part["word_count"]
-            labels = part["label"]
-            count = len(part)
             rows.append(
                 {
                     "split": split,
                     "length_group": group,
-                    "count": count,
-                    "positive_count": int(labels.sum()),
-                    "positive_fraction": float(labels.mean()) if count else None,
-                    "min_words": int(lengths.min()) if count else None,
-                    "median_words": float(lengths.median()) if count else None,
-                    "max_words": int(lengths.max()) if count else None,
+                    "count": len(part),
+                    "positive_count": int(part["label"].sum()),
+                    "positive_fraction": (
+                        float(part["label"].mean()) if len(part) else None
+                    ),
+                    "min_words": int(lengths.min()) if len(part) else None,
+                    "median_words": float(lengths.median()) if len(part) else None,
+                    "max_words": int(lengths.max()) if len(part) else None,
                     "train_lower_cutoff": cutoffs[0],
                     "train_upper_cutoff": cutoffs[1],
                 }
